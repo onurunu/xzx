@@ -197,6 +197,13 @@ const PRI='TR', SEC=['US','DE','NL'];
 const ISO='AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ');
 const TYPES=[['flatrate','Abonelik'],['free','Ücretsiz'],['ads','Reklamlı'],['rent','Kiralık'],['buy','Satın al']];
 const FILTERS=[['all','Tümü'],['flatrate','Abonelik'],['free','Ücretsiz'],['rent','Kiralık'],['buy','Satın al']];
+// Abonelik sayılan platformlar (sunucudaki liste ile aynı). Reklamlı paketler tek platformda toplanır; mağazalar ve "Amazon Channel" eklentileri sayılmaz.
+const PLAT=[['netflix','Netflix',/^netflix( (basic|standard) with ads| kids)?$/i],['hbomax','HBO Max',/^(hbo max|max)$/i],
+  ['prime','Amazon Prime Video',/^amazon prime video( with ads)?$/i],['disney','Disney+',/^disney ?(\+|plus)$/i],
+  ['appletv','Apple TV',/^apple tv ?(\+|plus)?$/i],['mubi','MUBI',/^mubi$/i]];
+const PLAT_TXT='Netflix, HBO Max, Amazon Prime Video, Disney+, Apple TV ve MUBI';
+const platOf=n=>{const p=PLAT.find(x=>x[2].test(String(n||'').trim()));return p?[p[0],p[1]]:null};
+function canonFlat(list){const seen=new Set(),out=[];for(const p of list||[]){const k=platOf(p&&p.provider_name);if(!k||seen.has(k[0]))continue;seen.add(k[0]);out.push({...p,provider_id:'p-'+k[0],provider_name:k[1]})}return out}
 const dn=(()=>{try{return new Intl.DisplayNames(['tr'],{type:'region'})}catch(e){return null}})();
 const S={key:'',regions:null,rn:{},q:'',results:[],tok:0,ctrl:null,item:null,prov:{},tf:'all',pf:'',cq:'',ndOpen:false,
   lid:'',list:{items:[],devices:0,lastRun:null,notify:'group'},listErr:'',push:'off',pm:'',syncOpen:false,
@@ -304,7 +311,7 @@ async function openTitle(type,id){
     if(!d.overview){try{d.overview=(await tm(`/${type}/${id}`,{language:'en-US'})).overview}catch(e){}}
     if(tok!==S.tok)return;
     S.item={type,id,d};S.prov={};
-    for(const [c,v] of Object.entries(p.results||{}))if(okCode(c))S.prov[c]=v;
+    for(const [c,v] of Object.entries(p.results||{}))if(okCode(c)&&v)S.prov[c]={...v,flatrate:canonFlat(v.flatrate)};
     S.tf='all';S.pf='';S.cq='';S.ndOpen=false;
     const y=(d.release_date||d.first_air_date||'').slice(0,4);
     addRecent({type,id:+id,t:d.title||d.name||'',p:d.poster_path||'',y});
@@ -332,7 +339,7 @@ function card(c,size){
   let body;
   if(st==='yes')body=g.map(x=>`<div class="grp"><span class="gl">${x.l}</span><div class="pl">${x.list.map(p=>{const l=img(p.logo_path,'w92');return `<span class="pv">${l?`<img src="${l}" alt="" loading="lazy" onerror="this.remove()">`:''}${esc(p.provider_name)}</span>`}).join('')}</div></div>`).join('')
     +(link?`<a class="go" href="${esc(link)}" target="_blank" rel="noopener">İzleme bağlantıları →</a>`:'');
-  else if(st==='no')body=`<p class="none">${r?'Seçili filtreye uyan seçenek yok.':'Şu an bu ülkede hiçbir platformda yok.'}</p>`;
+  else if(st==='no')body=`<p class="none">${r?(S.tf==='all'&&!S.pf?'Bu ülkede sayılan platformlarda yok.':'Seçili filtreye uyan seçenek yok.'):'Şu an bu ülkede hiçbir platformda yok.'}</p>`;
   else body='<p class="none">Bu ülke için JustWatch verisi yok.</p>';
   const pill=st==='yes'?'<span class="pill yes">Mevcut</span>':`<span class="pill no">${st==='no'?'Yok':'Veri yok'}</span>`;
   return `<article class="cc ${st}${big?' big':''}"><div class="ch">${flag(c)}<h3>${esc(cname(c))} <span class="code">${c}</span></h3>${pill}</div><div class="cb">${body}</div></article>`;
@@ -360,6 +367,7 @@ function renderDetail(){
     <select id="pf" aria-label="Platform"><option value="">Tüm platformlar</option>${pi.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} (${p.n.size} ülke)</option>`).join('')}</select>
   </div>
   <p id="fc" aria-live="polite"></p>
+  <p class="mut" style="margin:4px 0 0">Abonelikte yalnızca ${PLAT_TXT} gösteriliyor.</p>
   <div id="cs"></div>
   <h2 class="sh disp">Diğer ülkeler <span id="yc"></span></h2>
   <input class="ci" id="cq" type="search" placeholder="Ülke ara" aria-label="Diğer ülkelerde ara" style="margin-bottom:12px;width:min(100%,320px)">
@@ -513,6 +521,7 @@ function renderList(){
     <button type="button" data-lg="1">1 · Türkiye’de <b></b></button><button type="button" data-lg="2">2 · Yurt dışında <b></b></button><button type="button" data-lg="3">3 · Abonelikte yok <b></b></button>
   </div>
   <p class="mut gdesc" id="gdesc"></p>
+  <p class="mut" style="margin:-6px 0 12px">Sayılan platformlar: ${PLAT_TXT}.</p>
   <div class="lctl"><input class="ci" id="lq" type="search" placeholder="Listede ara" aria-label="Listede ara" value="${esc(S.lq)}">
     <select id="ls" aria-label="Sıralama"><option value="added">Son eklenen</option><option value="title">Ada göre</option><option value="year">Yıla göre</option></select></div>
   <div id="lis"></div>
