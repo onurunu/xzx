@@ -1,0 +1,147 @@
+// Ortak sunucu kodu: depolama (Netlify Blobs), TMDB sorgusu, fark bulma, web push.
+import { getStore } from "@netlify/blobs";
+import webpush from "web-push";
+
+export const PRIO = ["TR", "US", "DE", "NL"];
+export const store = () => getStore({ name: "nerede-izlenir", consistency: "strong" });
+export const listKey = (id) => `lists/${id}`;
+export const validId = (id) => typeof id === "string" && /^[a-z0-9-]{16,64}$/.test(id);
+export const now = () => new Date().toISOString();
+
+let dn = null;
+try { dn = new Intl.DisplayNames(["tr"], { type: "region" }); } catch { dn = null; }
+export const cname = (c) => { try { return (dn && dn.of(c)) || c; } catch { return c; } };
+
+// TMDB'den bir başlığın ülke bazında ABONELİK (flatrate) sağlayıcılarını getirir.
+// Dönen biçim: { TR: { "8": "Netflix" }, US: { "1899": "Max" }, ... }
+export async function subscriptionMap(key, type, id) {
+  if (!key) throw new Error("tmdb_key_missing");
+  const u = new URL(`https://api.themoviedb.org/3/${type}/${id}/watch/providers`);
+  const headers = { accept: "application/json" };
+  if (key.startsWith("eyJ")) headers.Authorization = "Bearer " + key;
+  else u.searchParams.set("api_key", key);
+  const r = await fetch(u, { headers });
+  if (!r.ok) throw new Error("tmdb_" + r.status);
+  const j = await r.json();
+  const out = {};
+  for (const [c, v] of Object.entries(j.results || {})) {
+    if (!/^[A-Z]{2}$/.test(c)) continue;
+    const flat = (v && v.flatrate) || [];
+    if (!flat.length) continue;
+    out[c] = Object.fromEntries(flat.map((p) => [String(p.provider_id), String(p.provider_name)]));
+  }
+  return out;
+}
+
+const rank = (c) => { const i = PRIO.indexOf(c); return i < 0 ? 99 : i; };
+export const sortPairs = (a) =>
+  a.sort((x, y) => rank(x[0]) - rank(y[0]) || cname(x[0]).localeCompare(cname(y[0]), "tr") || x[1].localeCompare(y[1], "tr"));
+
+// Önceki duruma göre yeni çıkan [ülke, platform] çiftleri.
+export function diff(known, cur) {
+  const added = [];
+  for (const [c, ps] of Object.entries(cur || {}))
+    for (const [pid, name] of Object.entries(ps)) if (!(known && known[c] && known[c][pid])) added.push([c, name]);
+  return sortPairs(added);
+}
+
+export function message(item, added) {
+  const by = new Map();
+  for (const [c, n] of added) { if (!by.has(c)) by.set(c, []); by.get(c).push(n); }
+  const parts = [...by].map(([c, ns]) => `${cname(c)}: ${ns.join(", ")}`);
+  const body = parts.slice(0, 3).join(" · ") + (parts.length > 3 ? ` · +${parts.length - 3} ülke daha` : "");
+  const title = by.has("TR") ? `${item.title} Türkiye'de abonelikle izlenebilir` : `${item.title}: yeni ülkede abonelik`;
+  return { title, body, url: `/#${item.type}-${item.id}`, tag: `${item.type}-${item.id}` };
+}
+
+// VAPID anahtarları ilk kullanımda üretilir ve Blobs'ta saklanır; ayar gerektirmez.
+export async function vapid(st, origin) {
+  let v = await st.get("vapid", { type: "json" });
+  if (!v || !v.publicKey) {
+    const k = webpush.generateVAPIDKeys();
+    v = { publicKey: k.publicKey, privateKey: k.privateKey, subject: origin && origin.startsWith("https://") ? origin : "mailto:bildirim@nerede-izlenir.app" };
+    await st.setJSON("vapid", v);
+    v = (await st.get("vapid", { type: "json" })) || v;
+  }
+  return v;
+}
+
+// Listedeki tüm cihazlara bildirim gönderir; geçersizleşen abonelikleri siler.
+export async function pushAll(st, list, payload) {
+  const subs = list.subs || [];
+  if (!subs.length) return { sent: 0 };
+  const v = await vapid(st);
+  const keep = [];
+  let sent = 0;
+  for (const s of subs) {
+    try {
+      await webpush.sendNotification(s, JSON.stringify(payload), {
+        TTL: 86400,
+        urgency: "normal",
+        vapidDetails: { subject: v.subject, publicKey: v.publicKey, privateKey: v.privateKey },
+      });
+      sent++; keep.push(s);
+    } catch (e) {
+      if (e && (e.statusCode === 404 || e.statusCode === 410)) continue;
+      console.error("push failed", e && e.statusCode, e && e.body);
+      keep.push(s);
+    }
+  }
+  list.subs = keep;
+  return { sent };
+}
+
+// Bir listenin tüm başlıklarını kontrol eder, yenileri bildirir. list nesnesini yerinde günceller.
+export async function checkList(st, list) {
+  const items = list.items || [];
+  let found = 0, notified = 0;
+  for (let i = 0; i < items.length; i += 5) {
+    await Promise.all(items.slice(i, i + 5).map(async (it) => {
+      try {
+        const cur = await subscriptionMap(list.tmdbKey, it.type, it.id);
+        const first = it.known == null;
+        const added = first ? [] : diff(it.known, cur);
+        it.known = cur; it.checked = now(); delete it.err;
+        if (added.length) {
+          found += added.length;
+          it.events = [{ t: it.checked, a: added }, ...(it.events || [])].slice(0, 5);
+          const r = await pushAll(st, list, message(it, added));
+          notified += r.sent;
+        }
+      } catch (e) {
+        it.err = String((e && e.message) || e).slice(0, 80);
+      }
+    }));
+  }
+  list.lastRun = now();
+  return { found, notified };
+}
+
+// Kontrol sırasında listeye eklenen/çıkarılanları kaybetmemek için kaydetmeden önce birleştirir.
+export async function saveMerged(st, key, checked) {
+  const fresh = await st.get(key, { type: "json" });
+  if (!fresh) return;
+  const byId = new Map((checked.items || []).map((x) => [`${x.type}-${x.id}`, x]));
+  fresh.items = (fresh.items || []).map((x) => {
+    const c = byId.get(`${x.type}-${x.id}`);
+    return c ? { ...x, known: c.known, checked: c.checked, events: c.events, err: c.err } : x;
+  });
+  const gone = new Set((checked.subsBefore || []).filter((e) => !(checked.subs || []).some((s) => s.endpoint === e)));
+  fresh.subs = (fresh.subs || []).filter((s) => !gone.has(s.endpoint));
+  fresh.lastRun = checked.lastRun;
+  await st.setJSON(key, fresh);
+}
+
+export function publicList(l) {
+  return {
+    id: l.id,
+    devices: (l.subs || []).length,
+    hasKey: !!l.tmdbKey,
+    lastRun: l.lastRun || null,
+    items: (l.items || []).map(({ type, id, title, poster, year, added, checked, known, events, err }) =>
+      ({ type, id, title, poster, year, added, checked, known, events, err })),
+  };
+}
+
+export const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
