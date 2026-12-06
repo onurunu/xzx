@@ -130,6 +130,14 @@ footer{border-top:1px solid var(--line);padding:18px 0 28px;color:var(--mut);fon
 #toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,16px);opacity:0;width:max-content;max-width:min(92vw,520px);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);pointer-events:none;z-index:10;transition:opacity .2s,transform .2s;font-size:15px}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+.ltabs{margin:6px 0 4px}
+.ltabs button b{font-weight:700;opacity:.75;margin-left:4px}
+.gdesc{margin:6px 0 12px}
+.lctl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.lctl input{flex:1 1 200px}
+#impt{width:100%;min-height:130px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:15px;padding:10px 12px;margin:8px 0}
+#impx ul{margin:6px 0 12px;padding-left:1.2em;font-size:14px;color:var(--mut)}
+.pp .seg{margin-top:6px}
 @media(max-width:600px){.lr{grid-template-columns:52px minmax(0,1fr)}.lr>img,.lr>.np{width:52px}.lr .btn{grid-column:2;justify-self:start}}
 @media(max-width:600px){.hi{grid-template-columns:96px minmax(0,1fr);gap:8px 14px}.hi>img,.hi>.np{grid-row:auto}.ov{grid-column:1/-1}.stats{gap:6px}.st{padding:10px}.grp{grid-template-columns:minmax(0,1fr)}.gl{padding-top:0}}
 </style>
@@ -191,7 +199,8 @@ const TYPES=[['flatrate','Abonelik'],['free','Ücretsiz'],['ads','Reklamlı'],['
 const FILTERS=[['all','Tümü'],['flatrate','Abonelik'],['free','Ücretsiz'],['rent','Kiralık'],['buy','Satın al']];
 const dn=(()=>{try{return new Intl.DisplayNames(['tr'],{type:'region'})}catch(e){return null}})();
 const S={key:'',regions:null,rn:{},q:'',results:[],tok:0,ctrl:null,item:null,prov:{},tf:'all',pf:'',cq:'',ndOpen:false,
-  lid:'',list:{items:[],devices:0,lastRun:null},listErr:'',push:'off',pm:'',syncOpen:false};
+  lid:'',list:{items:[],devices:0,lastRun:null,notify:'group'},listErr:'',push:'off',pm:'',syncOpen:false,
+  lg:1,lq:'',ls:'added',impOpen:false,impText:''};
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const img=(p,sz)=>/^\/[\w.-]+$/.test(p||'')?IMG+sz+p:'';
@@ -404,14 +413,18 @@ const fmtD=t=>{try{return new Date(t).toLocaleDateString('tr-TR',{day:'numeric',
 const fmtDT=t=>{try{return new Date(t).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return''}};
 const inList=(t,id)=>S.list.items.some(x=>x.type===t&&x.id===+id);
 function setList(r){
-  S.list={items:Array.isArray(r.items)?r.items.filter(x=>x&&(x.type==='movie'||x.type==='tv')):[],devices:+r.devices||0,lastRun:r.lastRun||null};
+  S.list={items:Array.isArray(r.items)?r.items.filter(x=>x&&(x.type==='movie'||x.type==='tv')):[],devices:+r.devices||0,lastRun:r.lastRun||null,notify:r.notify==='all'?'all':'group'};
   S.listErr='';$('#lc').textContent=S.list.items.length||'';
 }
 async function loadList(){try{setList(await api('list?id='+encodeURIComponent(S.lid)))}catch(e){S.listErr=e.message}}
+const GL={1:'Türkiye’de abonelikte',2:'Yalnızca yurt dışında abonelikte',3:'Hiçbir ülkede abonelikte değil',0:'Abonelik durumu henüz kontrol edilmedi'};
+const grp=x=>[1,2,3].includes(x&&x.g)?x.g:0;
+const findIt=(t,id)=>S.list.items.find(x=>x.type===t&&x.id===+id);
 function renderListBtn(){
   const w=$('#lbw');if(!w||!S.item)return;
-  w.innerHTML=inList(S.item.type,S.item.id)
-    ?'<button class="btn lbon" type="button" data-la="remove">Listende · Çıkar</button>'
+  const it=findIt(S.item.type,S.item.id),g=grp(it);
+  w.innerHTML=it
+    ?`<button class="btn lbon" type="button" data-la="remove">Listende · Çıkar</button><p class="meta" style="margin-top:8px">${g?g+'. listede: ':''}${GL[g]}</p>`
     :'<button class="btn pri" type="button" data-la="add">+ Listeme ekle</button>';
 }
 async function listToggle(btn){
@@ -421,8 +434,12 @@ async function listToggle(btn){
     else{
       const r=await api('add',{id:S.lid,tmdbKey:S.key,item:{type,id:+id,title:d.title||d.name||'',poster:d.poster_path||'',year:(d.release_date||d.first_air_date||'').slice(0,4)}});
       setList(r);
-      const it=S.list.items.find(x=>x.type===type&&x.id===+id),n=it&&it.known?Object.keys(it.known).length:0;
-      toast((n?`Listene eklendi. Şu an ${n} ülkede abonelikle var; yeni bir ülke eklenince haber vereceğim.`:'Listene eklendi. Şu an hiçbir ülkede abonelikle yok; aboneliğe girince haber vereceğim.')+(S.push==='on'?'':' Bildirimleri "Listem" sayfasından açabilirsin.'));
+      const it=findIt(type,id),g=grp(it),sm=it&&it.sum;
+      const m=g===1?`1. listeye eklendi: Türkiye’de abonelikte (${sm.tr.join(', ')}).`
+        :g===2?`2. listeye eklendi: Türkiye’de yok, ${sm.n} ülkede abonelikte. Türkiye’ye gelince haber vereceğim.`
+        :g===3?'3. listeye eklendi: Hiçbir ülkede abonelikte değil. Aboneliğe girince haber vereceğim.'
+        :'Listene eklendi. Abonelik durumu ilk kontrolde belirlenecek.';
+      toast(m+(S.push==='on'?'':' Bildirimleri “Listem” sayfasından açabilirsin.'));
     }
   }catch(e){toast(listErrMsg(e))}
   renderListBtn();
@@ -449,15 +466,20 @@ function pushPanel(){
   if(s==='ios')msg='iPhone ve iPad’de bildirim almak için siteyi önce ana ekrana eklemelisin: Safari’de Paylaş düğmesine dokun, “Ana Ekrana Ekle”yi seç. Sonra siteyi ana ekrandaki simgeden açıp bu sayfaya dön.';
   else if(s==='unsupported')msg='Bu tarayıcı bildirimleri desteklemiyor. Telefonda Chrome ya da Safari, bilgisayarda Chrome, Edge veya Firefox kullan.';
   else if(s==='denied')msg='Bildirim izni kapalı. Tarayıcı ya da telefon ayarlarından bu site için bildirimlere izin ver, sonra sayfayı yenile.';
-  else if(s==='on'){msg='Bu cihaz bildirim alıyor. Listendeki bir başlık yeni bir ülkede aboneliğe girince haber vereceğim.';btns='<button class="btn" type="button" data-pa="test">Test bildirimi gönder</button><button class="btn" type="button" data-pa="off">Bu cihazda kapat</button>'}
-  else{msg='Listendeki bir başlık yeni bir ülkede aboneliğe girdiğinde bu cihaza bildirim gelsin.';btns='<button class="btn pri" type="button" data-pa="on">Bildirimleri aç</button>'}
+  else if(s==='on'){msg='Bu cihaz bildirim alıyor. Listelerinde aşağıda seçtiğin türde bir değişiklik olunca haber vereceğim.';btns='<button class="btn" type="button" data-pa="test">Test bildirimi gönder</button><button class="btn" type="button" data-pa="off">Bu cihazda kapat</button>'}
+  else{msg='Listelerinde bir değişiklik olunca, örneğin bir film Türkiye’de aboneliğe girince, bu cihaza bildirim gelsin.';btns='<button class="btn pri" type="button" data-pa="on">Bildirimleri aç</button>'}
   const def=`Liste her sabah 09:00 civarında (Türkiye saati) kontrol edilir.${S.list.lastRun?' Son kontrol: '+fmtDT(S.list.lastRun)+'.':''}${S.list.devices?' Bildirim alan cihaz sayısı: '+S.list.devices+'.':''}`;
-  return `<h3>Bildirimler</h3><p>${msg}</p><div class="pb">${btns}<button class="btn" type="button" data-pa="check">Şimdi kontrol et</button></div><p class="mut" id="pm">${esc(S.pm||def)}</p>`;
+  const nm=S.list.notify;
+  return `<h3>Bildirimler</h3><p>${msg}</p><div class="pb">${btns}<button class="btn" type="button" data-pa="check">Şimdi kontrol et</button></div><p class="mut" id="pm">${esc(S.pm||def)}</p>
+  <p class="mut" style="margin-top:14px">Ne zaman bildirim gelsin?</p>
+  <div class="seg" role="group" aria-label="Bildirim zamanı"><button type="button" data-nm="group" aria-pressed="${nm==='group'}">Film üst listeye geçince</button><button type="button" data-nm="all" aria-pressed="${nm==='all'}">Her yeni ülkede</button></div>`;
 }
 function itemRow(x){
-  const p=img(x.poster,'w185'),k=x.known&&typeof x.known==='object'?x.known:null,cs=k?Object.keys(k):[];
-  const tr=k&&k.TR?Object.values(k.TR).join(', '):'';
-  const sum=!k?'Henüz kontrol edilmedi.':cs.length?`${cs.length} ülkede abonelikle${tr?' · Türkiye: '+tr:' · Türkiye’de yok'}`:'Henüz hiçbir ülkede abonelikle yok.';
+  const p=img(x.poster,'w185'),g=grp(x),sm=x.sum&&typeof x.sum==='object'?x.sum:null;
+  const top=sm&&Array.isArray(sm.top)?sm.top:[],tr=sm&&Array.isArray(sm.tr)?sm.tr:[];
+  const sum=g===1?`Türkiye: ${tr.join(', ')}${sm.n>1?` · ${sm.n-1} ülkede daha`:''}`
+    :g===2?top.map(([c,ns])=>cname(String(c))+': '+(Array.isArray(ns)?ns.join(', '):'')).join(' · ')+(sm.n>top.length?` · +${sm.n-top.length} ülke`:'')
+    :g===3?'Hiçbir ülkede abonelikte değil.':'Abonelik durumu henüz kontrol edilmedi.';
   const ev=(Array.isArray(x.events)&&x.events[0])||null,ea=ev&&Array.isArray(ev.a)?ev.a:[];
   const evs=ea.length?`${fmtD(ev.t)}: ${ea.slice(0,3).map(([c,n])=>cname(String(c))+' – '+n).join(', ')}${ea.length>3?' +'+(ea.length-3)+' ülke':''}`:'';
   return `<article class="lr">${p?`<img src="${p}" alt="" loading="lazy">`:`<span class="np">${esc(x.title)}</span>`}
@@ -465,21 +487,105 @@ function itemRow(x){
     <p>${esc(sum)}</p>${evs?`<p class="ev">Son yenilik · ${esc(evs)}</p>`:''}${x.err?`<p class="mut">Son kontrol yapılamadı (${esc(x.err)}).</p>`:''}</div>
     <button class="btn" type="button" data-rm="${x.type}-${+x.id}" aria-label="${esc(x.title)} listeden çıkar">Çıkar</button></article>`;
 }
+const GD={1:'Türkiye’de bir abonelik platformunda izleyebileceklerin.',
+  2:'Türkiye’de abonelikte yok ama başka ülkelerde var. Türkiye’ye gelince bildirim alırsın.',
+  3:'Hiçbir ülkede abonelikte yok. Herhangi bir ülkede aboneliğe girince bildirim alırsın.'};
+const tabOf=x=>grp(x)||3;
+function renderItems(){
+  const box=$('#lis');if(!box)return;
+  const its=S.list.items,c={1:0,2:0,3:0};for(const x of its)c[tabOf(x)]++;
+  for(const b of document.querySelectorAll('[data-lg]')){const g=+b.dataset.lg;b.setAttribute('aria-pressed',g===S.lg);b.querySelector('b').textContent=c[g]}
+  $('#gdesc').textContent=GD[S.lg];
+  const q=S.lq.trim().toLocaleLowerCase('tr');
+  let v=its.filter(x=>tabOf(x)===S.lg&&(!q||String(x.title).toLocaleLowerCase('tr').includes(q)));
+  if(S.ls==='title')v=[...v].sort((a,b)=>String(a.title).localeCompare(String(b.title),'tr'));
+  else if(S.ls==='year')v=[...v].sort((a,b)=>(+b.year||0)-(+a.year||0));
+  else v=[...v].sort((a,b)=>String(b.added||'').localeCompare(String(a.added||'')));
+  box.innerHTML=v.length?`<div class="li">${v.map(itemRow).join('')}</div>`
+    :`<p class="status">${!its.length?'Listen boş. Bir film ya da dizi açıp “Listeme ekle” düğmesine bas ya da aşağıdan toplu ekle.':q?'Aramaya uyan başlık yok.':'Bu listede şu an başlık yok.'}</p>`;
+  $('#lc').textContent=its.length||'';
+}
 function renderList(){
   const its=S.list.items;
   $('#list').innerHTML=`<h2 class="sh disp" style="margin-top:4px">İzleme listem <span>${its.length} başlık</span></h2>
   ${S.listErr?`<p class="err">${esc(listErrMsg({message:S.listErr}))}</p>`:''}
-  <div class="pp" id="pp">${pushPanel()}</div>
-  ${its.length?`<div class="li">${its.map(itemRow).join('')}</div>`:'<p class="status">Listen boş. Bir film ya da dizi açıp “Listeme ekle” düğmesine bas.</p>'}
+  <div class="seg ltabs" role="group" aria-label="Listeler">
+    <button type="button" data-lg="1">1 · Türkiye’de <b></b></button><button type="button" data-lg="2">2 · Yurt dışında <b></b></button><button type="button" data-lg="3">3 · Abonelikte yok <b></b></button>
+  </div>
+  <p class="mut gdesc" id="gdesc"></p>
+  <div class="lctl"><input class="ci" id="lq" type="search" placeholder="Listede ara" aria-label="Listede ara" value="${esc(S.lq)}">
+    <select id="ls" aria-label="Sıralama"><option value="added">Son eklenen</option><option value="title">Ada göre</option><option value="year">Yıla göre</option></select></div>
+  <div id="lis"></div>
+  <div class="pp" id="pp" style="margin-top:22px">${pushPanel()}</div>
+  <details class="nd" id="imp"${S.impOpen?' open':''}><summary>Toplu ekle (Letterboxd vb.)</summary>
+    <p class="mut">Letterboxd’da Settings → Data → Export your data ile indirdiğin dosyadaki <b>watchlist.csv</b>’yi seç ya da aşağıya her satıra bir film yaz: Film adı (Yıl). Her film otomatik olarak ait olduğu listeye girer.</p>
+    <input type="file" id="impf" accept=".csv,.txt,text/csv,text/plain" aria-label="CSV dosyası seç">
+    <textarea id="impt" placeholder="Paris, Texas (1984)&#10;Kış Uykusu (2014)" aria-label="Eklenecek filmler">${esc(S.impText)}</textarea>
+    <div class="pb"><button class="btn pri" type="button" data-pa="import">İçe aktar</button></div>
+    <p class="mut" id="impm" aria-live="polite"></p><div id="impx"></div>
+  </details>
   <details class="nd" id="sync"${S.syncOpen?' open':''}><summary>Başka bir cihazda kullan</summary>
     <p class="mut">Aynı listeyi telefonda ve bilgisayarda kullanmak için bu kodu diğer cihazda gir. Kodu bilen listeni görebilir, kimseyle paylaşma.</p>
     <div class="kf"><input id="lcode" readonly value="${esc(S.lid)}" aria-label="Liste kodun"><button class="btn" type="button" data-pa="copy">Kopyala</button></div>
     <div class="kf" style="margin-top:8px"><input id="lnew" placeholder="Diğer cihazdaki liste kodu" autocomplete="off" spellcheck="false" aria-label="Diğer cihazın liste kodu"><button class="btn" type="button" data-pa="switch">Bu listeye geç</button></div>
   </details>`;
+  $('#ls').value=S.ls;renderItems();
 }
 async function showList(){
   S.tok++;show('list');S.pm='';renderList();updatePush();
   await loadList();if(location.hash==='#liste'){renderList();updatePush()}
+}
+const parseCSV=t=>{const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===','){row.push(f);f=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
+  if(f||row.length){row.push(f);rows.push(row)}
+  return rows.filter(r=>r.some(x=>x.trim()))};
+function parseImport(t){
+  t=String(t||'').replace(/^\uFEFF/,'');
+  const head=t.split(/\r?\n/,1)[0].toLowerCase();let out;
+  if(/(^|,)"?(name|title)"?(,|$)/.test(head)){
+    const rows=parseCSV(t),h=rows[0].map(x=>x.trim().toLowerCase()),ni=h.indexOf('name')>=0?h.indexOf('name'):h.indexOf('title'),yi=h.indexOf('year');
+    out=rows.slice(1).map(r=>({t:(r[ni]||'').trim(),y:yi>=0?(r[yi]||'').trim():''}));
+  }else out=t.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(.*?)\s*\((\d{4})\)\s*$/)||l.match(/^(.*?)\s*[,;\t]\s*(\d{4})\s*$/);return m?{t:m[1].trim(),y:m[2]}:{t:l,y:''}});
+  const seen=new Set();
+  return out.filter(x=>x.t&&!/^\d{4}$/.test(x.t)).map(x=>({t:x.t.slice(0,200),y:/^\d{4}$/.test(x.y)?x.y:''})).filter(x=>{const k=x.t.toLowerCase()+'|'+x.y;if(seen.has(k))return false;seen.add(k);return true});
+}
+async function matchFilm(x){
+  const tries=x.y?[{primary_release_year:x.y},{year:x.y},{}]:[{}];
+  for(const ex of tries){const d=await tm('/search/movie',{query:x.t,language:'tr-TR',include_adult:'false',...ex});const r=(d.results||[])[0];if(r)return r}
+  return null;
+}
+function setImp(m){const e=$('#impm');if(e)e.textContent=m}
+async function runImport(btn){
+  const src=parseImport($('#impt').value);
+  if(!src.length){setImp('Eklenecek film bulunamadı. Her satıra bir film yaz ya da CSV dosyası seç.');return}
+  if(src.length>1500){setImp('Bir seferde en fazla 1500 film eklenebilir.');return}
+  btn.disabled=true;busy(true);$('#impx').innerHTML='';
+  const found=[],miss=[],diffy=[];let i=0,n=0;
+  const worker=async()=>{while(i<src.length){const x=src[i++];
+    try{const r=await matchFilm(x);
+      if(r){const y=(r.release_date||'').slice(0,4);found.push({type:'movie',id:r.id,title:r.title||r.original_title||x.t,poster:r.poster_path||'',year:y});
+        if(x.y&&y!==x.y)diffy.push(`${x.t} (${x.y}) → ${r.title||r.original_title} (${y||'?'})`)}
+      else miss.push(x.y?`${x.t} (${x.y})`:x.t)}
+    catch(e){if(e.message==='auth')throw e;miss.push(x.y?`${x.t} (${x.y})`:x.t)}
+    setImp(`TMDB’de eşleştiriliyor: ${++n}/${src.length}`)}};
+  try{
+    await Promise.all([worker(),worker(),worker(),worker()]);
+    const uniq=[...new Map(found.map(f=>[f.id,f])).values()];
+    let added=0,skipped=0;
+    for(let k=0;k<uniq.length;k+=20){
+      setImp(`Listeye ekleniyor ve abonelikler kontrol ediliyor: ${Math.min(k+20,uniq.length)}/${uniq.length}`);
+      const r=await api('add',{id:S.lid,tmdbKey:S.key,items:uniq.slice(k,k+20)});setList(r);added+=r.added||0;skipped+=r.skipped||0;renderItems();
+    }
+    const ids=new Set(uniq.map(u=>u.id)),c={1:0,2:0,3:0};for(const x of S.list.items)if(x.type==='movie'&&ids.has(x.id))c[tabOf(x)]++;
+    setImp(`${added} film eklendi${skipped?`, ${skipped} film zaten listedeydi`:''}${miss.length?`, ${miss.length} film bulunamadı`:''}. Dağılım: 1. liste ${c[1]}, 2. liste ${c[2]}, 3. liste ${c[3]}.`);
+    $('#impx').innerHTML=(miss.length?`<p class="mut"><b>Bulunamayanlar</b></p><ul>${miss.map(m=>`<li>${esc(m)}</li>`).join('')}</ul>`:'')
+      +(diffy.length?`<p class="mut"><b>Yılı farklı eşleşenler, kontrol etmek isteyebilirsin</b></p><ul>${diffy.map(m=>`<li>${esc(m)}</li>`).join('')}</ul>`:'');
+    S.impText='';$('#impt').value='';
+  }catch(e){setImp(e.message==='auth'?'TMDB anahtarı reddedildi. “API anahtarı” düğmesinden kontrol et.':listErrMsg(e))}
+  finally{btn.disabled=false;busy(false)}
 }
 async function pushAction(a,btn){
   try{
@@ -505,9 +611,17 @@ async function pushAction(a,btn){
       setPm(r.sent?`${r.sent} cihaza test bildirimi gönderildi. Birkaç saniye içinde gelmesi gerekir.`:'Bildirim gönderilemedi. Bildirimleri kapatıp yeniden açmayı dene.');btn.disabled=false;
     }else if(a==='check'){
       btn.disabled=true;setPm('Listendeki başlıklar kontrol ediliyor…');busy(true);
-      const r=await api('check',{id:S.lid,tmdbKey:S.key});setList(r);
-      S.pm=r.found?`${r.found} yeni abonelik bulundu${r.notified?', bildirim gönderildi':''}.`:'Kontrol tamam, yeni abonelik yok.';
+      const tot={found:0,changed:0,notified:0,checked:0};let since=null;
+      for(let k=0;k<40;k++){
+        const r=await api('check',since?{id:S.lid,tmdbKey:S.key,since}:{id:S.lid,tmdbKey:S.key});setList(r);since=r.since||since;
+        for(const x in tot)tot[x]+=+r[x]||0;
+        setPm(`Kontrol ediliyor: ${tot.checked}/${S.list.items.length}`);
+        if(!r.remaining||!r.checked)break;
+      }
+      S.pm=tot.changed?(S.list.notify==='all'?`${tot.changed} başlıkta yeni ülke ya da platform var`:`${tot.changed} başlık üst listeye geçti`)+(tot.notified?', bildirim gönderildi.':'.'):tot.found?`${tot.found} yeni ülke/platform bulundu, listelerde değişiklik yok.`:'Kontrol tamam, değişiklik yok.';
       renderList();updatePush();
+    }else if(a==='import'){
+      await runImport(btn);
     }else if(a==='copy'){
       try{await navigator.clipboard.writeText(S.lid);toast('Liste kodu kopyalandı.')}catch(e){const i=$('#lcode');i.focus();i.select();toast('Kodu seçtim, kopyalayabilirsin.')}
     }else if(a==='switch'){
@@ -526,11 +640,27 @@ async function pushAction(a,btn){
 }
 $('#list').addEventListener('click',async e=>{
   const pa=e.target.closest('[data-pa]');if(pa){pushAction(pa.dataset.pa,pa);return}
+  const lg=e.target.closest('[data-lg]');if(lg){S.lg=+lg.dataset.lg;store.set('nz_lg',String(S.lg));renderItems();return}
+  const nm=e.target.closest('[data-nm]');
+  if(nm){if(nm.dataset.nm===S.list.notify)return;
+    try{setList(await api('settings',{id:S.lid,notify:nm.dataset.nm}));S.pm=nm.dataset.nm==='all'?'Her yeni ülke için bildirim gelecek.':'Bir film üst listeye geçince bildirim gelecek.'}catch(err){S.pm=listErrMsg(err)}
+    $('#pp').innerHTML=pushPanel();return}
   const rm=e.target.closest('[data-rm]');if(!rm)return;
   const [type,tid]=rm.dataset.rm.split('-');rm.disabled=true;
   try{setList(await api('remove',{id:S.lid,type,tid:+tid}));renderList();updatePush()}catch(err){toast(listErrMsg(err));rm.disabled=false}
 });
-$('#list').addEventListener('toggle',e=>{if(e.target.id==='sync')S.syncOpen=e.target.open},true);
+$('#list').addEventListener('toggle',e=>{if(e.target.id==='sync')S.syncOpen=e.target.open;if(e.target.id==='imp')S.impOpen=e.target.open},true);
+$('#list').addEventListener('input',e=>{
+  if(e.target.id==='lq'){S.lq=e.target.value;renderItems()}
+  else if(e.target.id==='impt')S.impText=e.target.value;
+});
+$('#list').addEventListener('change',async e=>{
+  if(e.target.id==='ls'){S.ls=e.target.value;renderItems()}
+  else if(e.target.id==='impf'&&e.target.files&&e.target.files[0]){
+    const f=e.target.files[0];if(f.size>3e6){setImp('Dosya çok büyük.');return}
+    try{const t=await f.text();$('#impt').value=t;S.impText=t;setImp(`${parseImport(t).length} film okundu. “İçe aktar”a bas.`)}catch(err){setImp('Dosya okunamadı.')}
+  }
+});
 
 /* ---------- routing ---------- */
 function route(){
@@ -543,6 +673,7 @@ function route(){
 window.addEventListener('hashchange',route);
 S.key=store.get('nz_key')||'';
 S.lid=store.get('nz_list');if(!okLid(S.lid)){S.lid=newId();store.set('nz_list',S.lid)}
+S.lg=[1,2,3].includes(+store.get('nz_lg'))?+store.get('nz_lg'):1;
 route();
 loadList().then(()=>{renderListBtn();updatePush()});
 }
