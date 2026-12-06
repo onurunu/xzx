@@ -51,7 +51,40 @@ export function message(item, added) {
   const parts = [...by].map(([c, ns]) => `${cname(c)}: ${ns.join(", ")}`);
   const body = parts.slice(0, 3).join(" · ") + (parts.length > 3 ? ` · +${parts.length - 3} ülke daha` : "");
   const title = by.has("TR") ? `${item.title} Türkiye'de abonelikle izlenebilir` : `${item.title}: yeni ülkede abonelik`;
-  return { title, body, url: `/#${item.type}-${item.id}`, tag: `${item.type}-${item.id}` };
+  return { title, body, url: `/#${item.type}-${item.id}`, tag: `${item.type}-${item.id}`, short: item.title };
+}
+
+// Listeler: 1 = Türkiye'de abonelikte, 2 = yalnızca yurt dışında abonelikte, 3 = hiçbir yerde abonelikte değil, 0 = henüz bilinmiyor.
+export const groupOf = (known) =>
+  !known ? 0 : known.TR && Object.keys(known.TR).length ? 1 : Object.keys(known).length ? 2 : 3;
+
+export function summary(known) {
+  if (!known) return null;
+  const cs = Object.keys(known);
+  const order = cs.filter((c) => c !== "TR").sort((a, b) => rank(a) - rank(b) || cname(a).localeCompare(cname(b), "tr"));
+  return {
+    n: cs.length,
+    tr: known.TR ? Object.values(known.TR) : [],
+    top: order.slice(0, 3).map((c) => [c, Object.values(known[c])]),
+  };
+}
+
+export function groupMessage(item, to, cur) {
+  const s = summary(cur);
+  const url = `/#${item.type}-${item.id}`, tag = `${item.type}-${item.id}`;
+  if (to === 1) {
+    return {
+      title: `${item.title} artık Türkiye'de abonelikte`,
+      body: `Türkiye: ${s.tr.join(", ")}` + (s.n > 1 ? ` · toplam ${s.n} ülkede` : ""),
+      url, tag, short: `${item.title} (Türkiye)`,
+    };
+  }
+  const parts = s.top.map(([c, ns]) => `${cname(c)}: ${ns.join(", ")}`);
+  return {
+    title: `${item.title} aboneliğe girdi`,
+    body: parts.join(" · ") + (s.n > s.top.length ? ` · +${s.n - s.top.length} ülke` : "") + " (Türkiye'de henüz yok)",
+    url, tag, short: `${item.title} (yurt dışı)`,
+  };
 }
 
 // VAPID anahtarları ilk kullanımda üretilir ve Blobs'ta saklanır; ayar gerektirmez.
@@ -91,30 +124,53 @@ export async function pushAll(st, list, payload) {
   return { sent };
 }
 
-// Bir listenin tüm başlıklarını kontrol eder, yenileri bildirir. list nesnesini yerinde günceller.
-export async function checkList(st, list) {
-  const items = list.items || [];
-  let found = 0, notified = 0;
-  for (let i = 0; i < items.length; i += 5) {
-    await Promise.all(items.slice(i, i + 5).map(async (it) => {
+const lastTry = (it) => String(it.checked || it.tried || "");
+
+// Listenin başlıklarını en uzun süredir kontrol edilmeyenden başlayarak, zaman bütçesi içinde kontrol eder.
+// since: yalnızca bu zamandan önce kontrol edilmiş başlıklara bakılır (parça parça kontrol için).
+// list nesnesini yerinde günceller.
+export async function checkList(st, list, { budgetMs = 8000, conc = 10, since = null } = {}) {
+  const t0 = Date.now();
+  const cut = since || new Date(t0 + 1000).toISOString();
+  const todo = (list.items || []).filter((it) => lastTry(it) < cut).sort((a, b) => lastTry(a).localeCompare(lastTry(b)));
+  const mode = list.notify === "all" ? "all" : "group";
+  const msgs = [];
+  let found = 0, done = 0;
+  for (let i = 0; i < todo.length; i += conc) {
+    if (Date.now() - t0 > budgetMs) break;
+    await Promise.all(todo.slice(i, i + conc).map(async (it) => {
       try {
         const cur = await subscriptionMap(list.tmdbKey, it.type, it.id);
         const first = it.known == null;
         const added = first ? [] : diff(it.known, cur);
-        it.known = cur; it.checked = now(); delete it.err;
+        const gOld = groupOf(it.known), gNew = groupOf(cur);
+        it.known = cur; it.checked = now(); delete it.err; delete it.tried;
         if (added.length) {
           found += added.length;
           it.events = [{ t: it.checked, a: added }, ...(it.events || [])].slice(0, 5);
-          const r = await pushAll(st, list, message(it, added));
-          notified += r.sent;
         }
+        if (first) return;
+        if (mode === "all" && added.length) msgs.push(message(it, added));
+        else if (mode === "group" && gOld > 0 && gNew < gOld) msgs.push(groupMessage(it, gNew, cur));
       } catch (e) {
         it.err = String((e && e.message) || e).slice(0, 80);
+        it.tried = now();
       }
+      done++;
     }));
   }
+  let notified = 0;
+  if (msgs.length && msgs.length <= 3) {
+    for (const m of msgs) notified += (await pushAll(st, list, m)).sent;
+  } else if (msgs.length) {
+    notified += (await pushAll(st, list, {
+      title: `${msgs.length} filmin durumu değişti`,
+      body: msgs.slice(0, 4).map((m) => m.short).join(" · ") + (msgs.length > 4 ? ` · +${msgs.length - 4}` : ""),
+      url: "/#liste", tag: "ozet",
+    })).sent;
+  }
   list.lastRun = now();
-  return { found, notified };
+  return { found, changed: msgs.length, notified, checked: done, remaining: todo.length - done, since: cut };
 }
 
 // Kontrol sırasında listeye eklenen/çıkarılanları kaybetmemek için kaydetmeden önce birleştirir.
@@ -124,7 +180,7 @@ export async function saveMerged(st, key, checked) {
   const byId = new Map((checked.items || []).map((x) => [`${x.type}-${x.id}`, x]));
   fresh.items = (fresh.items || []).map((x) => {
     const c = byId.get(`${x.type}-${x.id}`);
-    return c ? { ...x, known: c.known, checked: c.checked, events: c.events, err: c.err } : x;
+    return c ? { ...x, known: c.known, checked: c.checked, events: c.events, err: c.err, tried: c.tried } : x;
   });
   const gone = new Set((checked.subsBefore || []).filter((e) => !(checked.subs || []).some((s) => s.endpoint === e)));
   fresh.subs = (fresh.subs || []).filter((s) => !gone.has(s.endpoint));
@@ -138,8 +194,9 @@ export function publicList(l) {
     devices: (l.subs || []).length,
     hasKey: !!l.tmdbKey,
     lastRun: l.lastRun || null,
+    notify: l.notify === "all" ? "all" : "group",
     items: (l.items || []).map(({ type, id, title, poster, year, added, checked, known, events, err }) =>
-      ({ type, id, title, poster, year, added, checked, known, events, err })),
+      ({ type, id, title, poster, year, added, checked, err, g: groupOf(known), sum: summary(known), events: (events || []).slice(0, 2) })),
   };
 }
 
