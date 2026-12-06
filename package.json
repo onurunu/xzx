@@ -1,0 +1,10 @@
+{
+  "name": "nerede-izlenir",
+  "private": true,
+  "type": "module",
+  "description": "Bir film ya da dizinin hangi ülkede, hangi platformda izlenebildiğini gösterir; listedeki başlıklar için yeni abonelik bildirimi gönderir.",
+  "dependencies": {
+    "@netlify/blobs": ">=8.1.0",
+    "web-push": "^3.6.7"
+  }
+}
