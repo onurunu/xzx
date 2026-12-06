@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nerede İzlenir?</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#5a0f2a">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nerede İzlenir">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lively box-office tool, clear and quick
+   IDEA: a cinema marquee; each country is a ticket stub
+   PICTURE: the title's backdrop + poster, then the country ticket board
+   COLOUR+TYPE: velvet wine band, white screen ground, gold bulb accent; Big Shoulders Display + Figtree
+   LAYOUT: search in the marquee; Türkiye full width, US/DE/NL row, other countries grid + chips */
+:root{color-scheme:light;--bg:#fff;--ink:#1d1418;--mut:#6c5d63;--pan:#fbf6f7;--line:#ecdfe3;--wine:#5a0f2a;--gold:#f0b93a;--goldink:#8a5a00}
+:root[data-theme=dark]{color-scheme:dark;--bg:#170b10;--ink:#f4eaee;--mut:#b9a8ae;--pan:#22121a;--line:#3a2430;--wine:#3d0a1d;--goldink:#f0b93a}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#170b10;--ink:#f4eaee;--mut:#b9a8ae;--pan:#22121a;--line:#3a2430;--wine:#3d0a1d;--goldink:#f0b93a}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 max(4vw,16px)}
+.disp{font-family:'Big Shoulders Display',Impact,'Arial Narrow',sans-serif;font-weight:800}
+header.top{background:var(--wine);color:#fff;padding-top:20px}
+.row1{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{font-size:clamp(32px,6vw,48px);line-height:1;color:var(--gold);margin:0;text-decoration:none}
+.tag{margin:6px 0 16px;color:#f3dfe6;max-width:62ch}
+.sb{display:flex;gap:8px;padding-bottom:22px}
+.sb input{flex:1;height:52px;border-radius:12px;border:0;padding:0 16px;font:inherit;font-size:17px;background:#fff;color:#1d1418}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--pan);color:var(--ink);font:600 15px Figtree,sans-serif;cursor:pointer}
+.btn.pri{background:var(--gold);color:#2a1a00;border-color:transparent}
+.sb .btn{height:52px;padding:0 22px}
+.btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+.bulbs{height:12px;background:radial-gradient(circle,var(--gold) 0 3px,transparent 3.5px) 0 50%/24px 12px repeat-x}
+body.busy .bulbs{animation:chase .5s linear infinite}
+@keyframes chase{to{background-position:24px 50%}}
+@media(prefers-reduced-motion:reduce){body.busy .bulbs{animation:none;opacity:.5}}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+main{padding:24px 0 48px;min-height:50vh}
+.status{color:var(--mut);margin:0}
+.err{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 12px}
+.sh{font-size:27px;line-height:1.1;margin:34px 0 12px;display:flex;gap:4px 12px;align-items:baseline;flex-wrap:wrap}
+.sh span{font:600 14px Figtree,sans-serif;color:var(--mut)}
+.sh2{font-size:16px;margin:24px 0 10px}
+.res{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:18px 14px}
+.rc{text-decoration:none;display:flex;flex-direction:column;gap:3px}
+.rc img,.np{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;background:var(--pan);border:1px solid var(--line)}
+.np{display:grid;place-items:center;padding:10px;text-align:center;color:var(--mut);font-size:13px}
+.rc b{line-height:1.25;margin-top:4px}
+.rc small{color:var(--mut);font-size:13px}
+.rc:hover img,.rc:focus-visible img{outline:3px solid var(--gold)}
+.back{display:inline-flex;align-items:center;min-height:44px;color:var(--mut);text-decoration:none;font-weight:600}
+.hero{position:relative;border-radius:18px;overflow:hidden;background:#1b0a11 var(--bd,none) center/cover;color:#fff}
+.hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(22,6,13,.95),rgba(22,6,13,.75) 60%,rgba(22,6,13,.5))}
+.hi{position:relative;display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:8px 26px;padding:clamp(18px,3vw,32px)}
+.hi>img,.hi>.np{width:100%;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.5);grid-row:span 2}
+.hi h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.meta{color:#f0d9e1;font-size:15px;margin:0}
+.ov{color:#f7eaee;max-width:68ch;margin:6px 0 0;grid-column:2}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 0}
+.st{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.st b{display:block;font-size:clamp(30px,5vw,42px);line-height:1}
+.st span{color:var(--mut);font-size:13px}
+.fil{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 14px Figtree,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+select,.ci{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px;padding:0 12px;max-width:100%}
+#fc{color:var(--mut);font-size:14px;margin:10px 0 0}
+.cc{background:var(--pan);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.cc.big.yes{border:2px solid var(--gold)}
+.ch{display:flex;align-items:center;gap:10px;padding:12px 14px}
+.fl{width:28px;height:21px;border-radius:3px;object-fit:cover;box-shadow:0 0 0 1px var(--line);flex:none}
+.ch h3{margin:0;font-size:17px;flex:1;line-height:1.2}
+.big .ch h3{font:800 32px/1 'Big Shoulders Display',sans-serif}
+.big .fl{width:40px;height:30px}
+.code{color:var(--mut);font-size:12px;font-weight:600}
+.pill{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.pill.yes{background:var(--gold);color:#2a1a00}
+.pill.no{border:1px solid var(--line);color:var(--mut)}
+.cb{border-top:2px dashed var(--line);padding:12px 14px 14px;display:grid;gap:10px}
+.grp{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:8px;align-items:start}
+.gl{font-size:13px;color:var(--mut);font-weight:600;padding-top:5px}
+.pl{display:flex;flex-wrap:wrap;gap:6px}
+.pv{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:3px 10px 3px 3px;font-size:13px;font-weight:600}
+.pv img{width:24px;height:24px;border-radius:6px}
+.big .pv{font-size:15px;padding:4px 12px 4px 4px}.big .pv img{width:32px;height:32px;border-radius:8px}
+.go{font-size:14px;font-weight:600;color:var(--goldink);text-decoration:none;justify-self:start;min-height:32px;display:inline-flex;align-items:center}
+.tri,.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px;align-items:start}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:4px 10px;border:1px solid var(--line);border-radius:99px;color:var(--mut)}
+.chip .fl{width:18px;height:13px;border-radius:2px}
+.none{color:var(--mut);margin:0}
+details.nd{margin-top:22px}
+details.nd summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.setup{max-width:660px;background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,30px)}
+.setup h2{font-size:32px;line-height:1.1;margin:0 0 8px}
+.setup ol{padding-left:1.3em;margin:12px 0 18px}.setup li{margin:4px 0}
+.kf{display:flex;gap:8px;flex-wrap:wrap}
+.kf input{flex:1 1 240px;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px;padding:0 14px}
+.kf .btn{height:48px}
+.mut{color:var(--mut);font-size:14px}
+footer{border-top:1px solid var(--line);padding:18px 0 28px;color:var(--mut);font-size:13px}
+.btn:disabled{opacity:.6;cursor:default}
+.hbtns{display:flex;gap:8px;flex-wrap:wrap}
+#lc{background:var(--gold);color:#2a1a00;border-radius:99px;font-size:12px;padding:1px 8px;font-weight:700}
+#lc:empty{display:none}
+.lbw{margin-top:14px}
+.btn.lbon{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
+.pp{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:22px}
+.pp h3{margin:0 0 4px;font-size:18px}
+.pp p{margin:0 0 12px;max-width:70ch}
+.pp .mut{margin:4px 0 0}
+.pb{display:flex;flex-wrap:wrap;gap:8px}
+.li{display:grid;gap:10px}
+.lr{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:start;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:12px}
+.lr>img,.lr>.np{width:64px;aspect-ratio:2/3;object-fit:cover;border-radius:8px;font-size:11px;padding:4px}
+.lr>img{padding:0}
+.lr a{text-decoration:none}.lr b{font-size:17px;line-height:1.25}
+.lr small{display:block;color:var(--mut);font-size:13px}
+.lr p{margin:6px 0 0;font-size:15px}
+.lr .ev{color:var(--goldink);font-weight:600;font-size:14px}
+.lr .btn{padding:0 12px;font-size:14px}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,16px);opacity:0;width:max-content;max-width:min(92vw,520px);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);pointer-events:none;z-index:10;transition:opacity .2s,transform .2s;font-size:15px}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:600px){.lr{grid-template-columns:52px minmax(0,1fr)}.lr>img,.lr>.np{width:52px}.lr .btn{grid-column:2;justify-self:start}}
+@media(max-width:600px){.hi{grid-template-columns:96px minmax(0,1fr);gap:8px 14px}.hi>img,.hi>.np{grid-row:auto}.ov{grid-column:1/-1}.stats{gap:6px}.st{padding:10px}.grp{grid-template-columns:minmax(0,1fr)}.gl{padding-top:0}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="row1">
+      <a class="logo disp" href="#">NEREDE İZLENİR?</a>
+      <div class="hbtns">
+        <a class="btn ghost" href="#liste">Listem <span id="lc"></span></a>
+        <button class="btn ghost" id="setBtn" type="button">API anahtarı</button>
+      </div>
+    </div>
+    <p class="tag">Bir film ya da dizi yaz; hangi ülkede, hangi platformda izlenebildiğini gör. Önce Türkiye, sonra ABD, Almanya ve Hollanda, ardından diğer tüm ülkeler.</p>
+    <form class="sb" id="sf" role="search">
+      <input id="q" type="search" placeholder="Örn. Kış Uykusu, Dune, Breaking Bad" autocomplete="off" aria-label="Film veya dizi ara">
+      <button class="btn pri" type="submit">Ara</button>
+    </form>
+  </div>
+  <div class="bulbs" aria-hidden="true"></div>
+</header>
+
+<main class="wrap">
+  <section id="setup" hidden>
+    <div class="setup">
+      <h2 class="disp">Başlamadan önce: TMDB anahtarı</h2>
+      <p>İzleme verileri JustWatch'tan gelir ve TMDB'nin ücretsiz API'si üzerinden okunur. Bir kerelik kurulum:</p>
+      <ol>
+        <li><a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener">themoviedb.org</a> üzerinde ücretsiz hesap aç.</li>
+        <li><a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Ayarlar → API</a> sayfasından anahtar iste (kişisel kullanım seç).</li>
+        <li>"API Anahtarı" ya da "API Okuma Erişim Jetonu" değerini kopyalayıp aşağıya yapıştır.</li>
+      </ol>
+      <form class="kf" id="kf">
+        <input id="key" type="text" autocomplete="off" spellcheck="false" placeholder="API anahtarı veya erişim jetonu" aria-label="TMDB API anahtarı">
+        <button class="btn pri" type="submit">Kaydet ve dene</button>
+        <button class="btn" type="button" id="keyDel" hidden>Anahtarı sil</button>
+      </form>
+      <p class="mut" id="kmsg">Anahtar bu tarayıcıda saklanır. İzleme listesini kullanırsan, günlük kontrol yapılabilmesi için sitenin kendi sunucusuna da kaydedilir.</p>
+    </div>
+  </section>
+  <section id="results" hidden></section>
+  <section id="detail" hidden></section>
+  <section id="list" hidden></section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<footer>
+  <div class="wrap">İzleme verileri <a href="https://www.justwatch.com" target="_blank" rel="noopener">JustWatch</a> tarafından sağlanır ve <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> API'si üzerinden okunur. Bu ürün TMDB API'sini kullanır ancak TMDB tarafından onaylanmış veya sertifikalandırılmış değildir. Veriler günlük güncellenir; JustWatch sitesiyle küçük farklar olabilir.</div>
+</footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const API='https://api.themoviedb.org/3', IMG='https://image.tmdb.org/t/p/';
+const PRI='TR', SEC=['US','DE','NL'];
+const ISO='AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ');
+const TYPES=[['flatrate','Abonelik'],['free','Ücretsiz'],['ads','Reklamlı'],['rent','Kiralık'],['buy','Satın al']];
+const FILTERS=[['all','Tümü'],['flatrate','Abonelik'],['free','Ücretsiz'],['rent','Kiralık'],['buy','Satın al']];
+const dn=(()=>{try{return new Intl.DisplayNames(['tr'],{type:'region'})}catch(e){return null}})();
+const S={key:'',regions:null,rn:{},q:'',results:[],tok:0,ctrl:null,item:null,prov:{},tf:'all',pf:'',cq:'',ndOpen:false,
+  lid:'',list:{items:[],devices:0,lastRun:null},listErr:'',push:'off',pm:'',syncOpen:false};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const img=(p,sz)=>/^\/[\w.-]+$/.test(p||'')?IMG+sz+p:'';
+const okCode=c=>/^[A-Z]{2}$/.test(c);
+const cname=c=>{let n='';try{n=dn?dn.of(c):''}catch(e){}return (n&&n!==c?n:S.rn[c])||c};
+const flag=c=>`<img class="fl" src="https://flagcdn.com/w80/${c.toLowerCase()}.png" alt="" loading="lazy" onerror="this.remove()">`;
+const busy=on=>document.body.classList.toggle('busy',on);
+
+async function tm(path,params={},signal){
+  const u=new URL(API+path);
+  for(const [k,v] of Object.entries(params))u.searchParams.set(k,v);
+  const h={accept:'application/json'};
+  if(S.key.startsWith('eyJ'))h.Authorization='Bearer '+S.key;else u.searchParams.set('api_key',S.key);
+  let r;
+  try{r=await fetch(u,{headers:h,signal})}catch(e){if(e.name==='AbortError')throw e;throw new Error('net')}
+  if(r.status===401)throw new Error('auth');
+  if(!r.ok)throw new Error('http'+r.status);
+  return r.json();
+}
+function errHtml(e){
+  const m=e.message==='auth'?'TMDB anahtarı reddedildi. "API anahtarı" düğmesinden kontrol et.'
+    :e.message==='net'?"TMDB'ye bağlanılamadı. İnternet bağlantını kontrol et ve tekrar dene."
+    :e.message==='http404'?'Bu başlık bulunamadı.'
+    :e.message==='http429'?'Çok fazla istek gönderildi, birkaç saniye sonra tekrar dene.'
+    :'Bir şeyler ters gitti ('+e.message+').';
+  return `<p class="err">${esc(m)}</p>`;
+}
+async function loadRegions(){
+  if(S.regions)return;
+  const put=r=>{S.regions=new Set(r.map(x=>x.iso_3166_1));for(const x of r)S.rn[x.iso_3166_1]=x.native_name||x.english_name};
+  try{const o=JSON.parse(store.get('nz_regions')||'null');if(o&&Date.now()-o.t<7*864e5&&o.r.length){put(o.r);return}}catch(e){}
+  const d=await tm('/watch/providers/regions',{language:'tr-TR'});
+  const r=(d.results||[]).filter(x=>okCode(x.iso_3166_1)).map(x=>({iso_3166_1:x.iso_3166_1,native_name:x.native_name,english_name:x.english_name}));
+  put(r);store.set('nz_regions',JSON.stringify({t:Date.now(),r}));
+}
+function show(v){for(const id of ['setup','results','detail','list'])$('#'+id).hidden=id!==v}
+
+/* ---------- setup ---------- */
+function showSetup(msg){
+  show('setup');$('#key').value=S.key;$('#keyDel').hidden=!S.key;
+  if(msg)$('#kmsg').textContent=msg;
+}
+$('#setBtn').addEventListener('click',()=>{if(!$('#setup').hidden&&S.key)route();else showSetup()});
+$('#keyDel').addEventListener('click',()=>{S.key='';S.regions=null;store.set('nz_key',null);showSetup('Anahtar silindi.')});
+$('#kf').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const v=$('#key').value.trim();if(!v){$('#kmsg').textContent='Önce anahtarı yapıştır.';return}
+  S.key=v;S.regions=null;$('#kmsg').textContent='Deneniyor…';busy(true);
+  try{await loadRegions();store.set('nz_key',v);$('#kmsg').textContent='Kaydedildi.';route();$('#q').focus()}
+  catch(err){S.key=store.get('nz_key')||'';$('#kmsg').textContent=err.message==='auth'?'Bu anahtar çalışmadı. Doğru değeri kopyaladığından emin ol.':"TMDB'ye bağlanılamadı, tekrar dene."}
+  finally{busy(false)}
+});
+
+/* ---------- search ---------- */
+let tmr;
+$('#q').addEventListener('input',e=>{clearTimeout(tmr);tmr=setTimeout(()=>search(e.target.value),350)});
+$('#sf').addEventListener('submit',e=>{e.preventDefault();clearTimeout(tmr);search($('#q').value)});
+async function search(q){
+  q=q.trim();
+  if(!S.key){showSetup();return}
+  if(q===S.q&&S.results.length&&!location.hash){return}
+  S.q=q;S.ctrl?.abort();
+  if(q.length<2){S.results=[];goResults();return}
+  S.ctrl=new AbortController();busy(true);
+  if(!location.hash){show('results');$('#results').innerHTML='<p class="status">Aranıyor…</p>'}
+  try{
+    const d=await tm('/search/multi',{query:q,language:'tr-TR',include_adult:'false',page:'1'},S.ctrl.signal);
+    S.results=(d.results||[]).filter(x=>x.media_type==='movie'||x.media_type==='tv');
+    goResults();
+  }catch(e){if(e.name!=='AbortError'){show('results');$('#results').innerHTML=errHtml(e)}}
+  finally{busy(false)}
+}
+function goResults(){if(location.hash&&location.hash!=='#')location.hash='';else{show('results');renderResults()}}
+const recent=()=>{try{return JSON.parse(store.get('nz_recent')||'[]').filter(x=>x&&(x.type==='movie'||x.type==='tv'))}catch(e){return[]}};
+function addRecent(r){store.set('nz_recent',JSON.stringify([r,...recent().filter(x=>!(x.type===r.type&&x.id===r.id))].slice(0,10)))}
+function rcard(type,id,t,poster,y){
+  const p=img(poster,'w342');
+  return `<a class="rc" href="#${type}-${+id}">${p?`<img src="${p}" alt="" loading="lazy">`:`<span class="np">${esc(t)}</span>`}<b>${esc(t)}</b><small>${y?esc(y)+' · ':''}${type==='tv'?'Dizi':'Film'}</small></a>`;
+}
+function renderResults(){
+  const el=$('#results');
+  if(!S.q){
+    const r=recent();
+    el.innerHTML=r.length?`<h2 class="sh disp">Son baktıkların</h2><div class="res">${r.map(x=>rcard(x.type,x.id,x.t,x.p,x.y)).join('')}</div>`
+      :`<p class="status">Yukarıya bir film ya da dizi adı yaz. Türkçe ya da orijinal adıyla arayabilirsin.</p>`;
+    return;
+  }
+  if(S.q.length<2){el.innerHTML='<p class="status">En az iki harf yaz.</p>';return}
+  el.innerHTML=S.results.length
+    ?`<h2 class="sh disp">“${esc(S.q)}” için sonuçlar <span>${S.results.length} başlık</span></h2><div class="res">${S.results.map(x=>rcard(x.media_type,x.id,x.title||x.name,x.poster_path,(x.release_date||x.first_air_date||'').slice(0,4))).join('')}</div>`
+    :`<p class="status">“${esc(S.q)}” için sonuç bulunamadı. Farklı bir yazım ya da orijinal adı dene.</p>`;
+}
+
+/* ---------- detail ---------- */
+async function openTitle(type,id){
+  const tok=++S.tok;show('detail');busy(true);
+  $('#detail').innerHTML='<p class="status">Yükleniyor…</p>';
+  try{
+    await loadRegions();
+    const [d,p]=await Promise.all([tm(`/${type}/${id}`,{language:'tr-TR'}),tm(`/${type}/${id}/watch/providers`)]);
+    if(!d.overview){try{d.overview=(await tm(`/${type}/${id}`,{language:'en-US'})).overview}catch(e){}}
+    if(tok!==S.tok)return;
+    S.item={type,id,d};S.prov={};
+    for(const [c,v] of Object.entries(p.results||{}))if(okCode(c))S.prov[c]=v;
+    S.tf='all';S.pf='';S.cq='';S.ndOpen=false;
+    const y=(d.release_date||d.first_air_date||'').slice(0,4);
+    addRecent({type,id:+id,t:d.title||d.name||'',p:d.poster_path||'',y});
+    renderDetail();window.scrollTo(0,0);
+  }catch(e){if(tok===S.tok)$('#detail').innerHTML=`<a class="back" href="#">← Aramaya dön</a>`+errHtml(e)}
+  finally{if(tok===S.tok)busy(false)}
+}
+function offers(c,tf=S.tf,pf=S.pf){
+  const r=S.prov[c];if(!r)return[];
+  return TYPES.map(([k,l])=>({k,l,list:(r[k]||[]).filter(p=>!pf||String(p.provider_id)===pf)}))
+    .filter(g=>g.list.length&&(tf==='all'||g.k===tf||(tf==='free'&&g.k==='ads')));
+}
+function status(c){if(offers(c).length)return'yes';if(S.prov[c]||S.regions?.has(c))return'no';return'nodata'}
+function allCodes(){return [...new Set([...ISO,...(S.regions||[]),...Object.keys(S.prov)])]}
+function provIndex(){
+  const m=new Map();
+  for(const [c,r] of Object.entries(S.prov))for(const [k] of TYPES)for(const p of r[k]||[]){
+    let o=m.get(p.provider_id);if(!o){o={id:String(p.provider_id),name:p.provider_name,n:new Set()};m.set(p.provider_id,o)}o.n.add(c);
+  }
+  return [...m.values()].sort((a,b)=>b.n.size-a.n.size||a.name.localeCompare(b.name,'tr'));
+}
+function card(c,size){
+  const st=status(c),g=offers(c),r=S.prov[c],big=size===2;
+  const link=r&&/^https:\/\//.test(r.link||'')?r.link:'';
+  let body;
+  if(st==='yes')body=g.map(x=>`<div class="grp"><span class="gl">${x.l}</span><div class="pl">${x.list.map(p=>{const l=img(p.logo_path,'w92');return `<span class="pv">${l?`<img src="${l}" alt="" loading="lazy" onerror="this.remove()">`:''}${esc(p.provider_name)}</span>`}).join('')}</div></div>`).join('')
+    +(link?`<a class="go" href="${esc(link)}" target="_blank" rel="noopener">İzleme bağlantıları →</a>`:'');
+  else if(st==='no')body=`<p class="none">${r?'Seçili filtreye uyan seçenek yok.':'Şu an bu ülkede hiçbir platformda yok.'}</p>`;
+  else body='<p class="none">Bu ülke için JustWatch verisi yok.</p>';
+  const pill=st==='yes'?'<span class="pill yes">Mevcut</span>':`<span class="pill no">${st==='no'?'Yok':'Veri yok'}</span>`;
+  return `<article class="cc ${st}${big?' big':''}"><div class="ch">${flag(c)}<h3>${esc(cname(c))} <span class="code">${c}</span></h3>${pill}</div><div class="cb">${body}</div></article>`;
+}
+const chip=c=>`<span class="chip">${flag(c)}${esc(cname(c))}</span>`;
+function renderDetail(){
+  const {type,d}=S.item,t=d.title||d.name||'',orig=d.original_title||d.original_name||'';
+  const y=(d.release_date||d.first_air_date||'').slice(0,4),bd=img(d.backdrop_path,'w1280'),po=img(d.poster_path,'w342');
+  const meta=[y,type==='tv'?'Dizi':'Film',type==='tv'&&d.number_of_seasons?d.number_of_seasons+' sezon':'',d.runtime?d.runtime+' dk':'',(d.genres||[]).slice(0,3).map(g=>g.name).join(', '),d.vote_average?'TMDB '+(+d.vote_average).toFixed(1):''].filter(Boolean);
+  const codes=Object.keys(S.prov),avail=codes.filter(c=>offers(c,'all','').length).length,subs=codes.filter(c=>offers(c,'flatrate','').length).length;
+  const pi=provIndex();
+  $('#detail').innerHTML=`<a class="back" href="#">← Aramaya dön</a>
+  <section class="hero"${bd?` style="--bd:url('${bd}')"`:''}><div class="hi">
+    ${po?`<img src="${po}" alt="">`:`<span class="np">${esc(t)}</span>`}
+    <div><h1 class="disp">${esc(t)}</h1><p class="meta">${esc(meta.join(' · '))}</p>${orig&&orig!==t?`<p class="meta">Orijinal adı: ${esc(orig)}</p>`:''}<div class="lbw" id="lbw"></div></div>
+    ${d.overview?`<p class="ov">${esc(d.overview)}</p>`:''}
+  </div></section>
+  <div class="stats">
+    <div class="st"><b class="disp">${avail}</b><span>ülkede izlenebilir</span></div>
+    <div class="st"><b class="disp">${subs}</b><span>ülkede abonelikle</span></div>
+    <div class="st"><b class="disp">${pi.length}</b><span>farklı platform</span></div>
+  </div>
+  <div class="fil">
+    <div class="seg" role="group" aria-label="Erişim türü">${FILTERS.map(([k,l])=>`<button type="button" data-tf="${k}" aria-pressed="${S.tf===k}">${l}</button>`).join('')}</div>
+    <select id="pf" aria-label="Platform"><option value="">Tüm platformlar</option>${pi.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} (${p.n.size} ülke)</option>`).join('')}</select>
+  </div>
+  <p id="fc" aria-live="polite"></p>
+  <div id="cs"></div>
+  <h2 class="sh disp">Diğer ülkeler <span id="yc"></span></h2>
+  <input class="ci" id="cq" type="search" placeholder="Ülke ara" aria-label="Diğer ülkelerde ara" style="margin-bottom:12px;width:min(100%,320px)">
+  <div id="rest"></div>`;
+  renderCountries();renderListBtn();
+}
+function renderCountries(){
+  const box=$('#cs');if(!box)return;
+  const q=S.cq.trim().toLocaleLowerCase('tr'),all=allCodes();
+  const match=c=>!q||cname(c).toLocaleLowerCase('tr').includes(q)||c.toLowerCase()===q;
+  const rest=all.filter(c=>c!==PRI&&!SEC.includes(c)&&match(c)).sort((a,b)=>cname(a).localeCompare(cname(b),'tr'));
+  const yes=rest.filter(c=>status(c)==='yes'),no=rest.filter(c=>status(c)==='no'),nd=rest.filter(c=>status(c)==='nodata');
+  const n=all.filter(c=>status(c)==='yes').length;
+  $('#fc').textContent=S.tf==='all'&&!S.pf?`Toplam ${n} ülkede izlenebilir.`:`Seçili filtreyle ${n} ülkede izlenebilir.`;
+  box.innerHTML=`<h2 class="sh disp">Öncelik 1 · Türkiye</h2>${card(PRI,2)}
+  <h2 class="sh disp">Öncelik 2 · ABD, Almanya, Hollanda</h2><div class="tri">${SEC.map(c=>card(c,1)).join('')}</div>`;
+  $('#yc').textContent=`${yes.length} ülkede mevcut`;
+  $('#rest').innerHTML=`${yes.length?`<div class="grid">${yes.map(c=>card(c,0)).join('')}</div>`:`<p class="none">${q?'Aramaya uyan ve mevcut olan ülke yok.':'Başka ülkede mevcut değil.'}</p>`}
+  ${no.length?`<h3 class="sh2">Mevcut olmadığı ülkeler (${no.length})</h3><div class="chips">${no.map(chip).join('')}</div>`:''}
+  ${nd.length?`<details class="nd"${S.ndOpen?' open':''}><summary>JustWatch verisi olmayan ülkeler (${nd.length})</summary><p class="mut">JustWatch bu ülkelerde izleme bilgisi toplamıyor, bu yüzden durum bilinmiyor.</p><div class="chips">${nd.map(chip).join('')}</div></details>`:''}`;
+}
+$('#detail').addEventListener('click',e=>{
+  const la=e.target.closest('[data-la]');if(la){listToggle(la);return}
+  const b=e.target.closest('[data-tf]');if(!b)return;
+  S.tf=b.dataset.tf;for(const x of document.querySelectorAll('[data-tf]'))x.setAttribute('aria-pressed',x===b);renderCountries();
+});
+$('#detail').addEventListener('change',e=>{if(e.target.id==='pf'){S.pf=e.target.value;renderCountries()}});
+$('#detail').addEventListener('input',e=>{
+  if(e.target.id!=='cq')return;
+  S.cq=e.target.value;renderCountries();
+});
+$('#detail').addEventListener('toggle',e=>{if(e.target.matches('details.nd'))S.ndOpen=e.target.open},true);
+
+/* ---------- watchlist + notifications ---------- */
+const newId=()=>{try{return crypto.randomUUID()}catch(e){return [...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('')}};
+const okLid=v=>/^[a-z0-9-]{16,64}$/.test(v||'');
+async function api(path,body){
+  if(location.protocol==='file:')throw new Error('noapi');
+  let r;
+  try{r=await fetch('/api/'+path,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})}catch(e){throw new Error('net')}
+  if(!(r.headers.get('content-type')||'').includes('json'))throw new Error('noapi');
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||('http'+r.status));
+  return j;
+}
+const listErrMsg=e=>e.message==='noapi'?"Liste sunucusuna ulaşılamadı. Site, Netlify'da GitHub bağlantısıyla (fonksiyonlarla) yayınlanmış olmalı."
+  :e.message==='net'?'Bağlantı hatası, tekrar dene.':'Liste güncellenemedi ('+e.message+').';
+let tt;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),5200)}
+const fmtD=t=>{try{return new Date(t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}catch(e){return''}};
+const fmtDT=t=>{try{return new Date(t).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return''}};
+const inList=(t,id)=>S.list.items.some(x=>x.type===t&&x.id===+id);
+function setList(r){
+  S.list={items:Array.isArray(r.items)?r.items.filter(x=>x&&(x.type==='movie'||x.type==='tv')):[],devices:+r.devices||0,lastRun:r.lastRun||null};
+  S.listErr='';$('#lc').textContent=S.list.items.length||'';
+}
+async function loadList(){try{setList(await api('list?id='+encodeURIComponent(S.lid)))}catch(e){S.listErr=e.message}}
+function renderListBtn(){
+  const w=$('#lbw');if(!w||!S.item)return;
+  w.innerHTML=inList(S.item.type,S.item.id)
+    ?'<button class="btn lbon" type="button" data-la="remove">Listende · Çıkar</button>'
+    :'<button class="btn pri" type="button" data-la="add">+ Listeme ekle</button>';
+}
+async function listToggle(btn){
+  const {type,id,d}=S.item,on=btn.dataset.la==='remove';btn.disabled=true;
+  try{
+    if(on){setList(await api('remove',{id:S.lid,type,tid:+id}));toast('Listeden çıkarıldı.')}
+    else{
+      const r=await api('add',{id:S.lid,tmdbKey:S.key,item:{type,id:+id,title:d.title||d.name||'',poster:d.poster_path||'',year:(d.release_date||d.first_air_date||'').slice(0,4)}});
+      setList(r);
+      const it=S.list.items.find(x=>x.type===type&&x.id===+id),n=it&&it.known?Object.keys(it.known).length:0;
+      toast((n?`Listene eklendi. Şu an ${n} ülkede abonelikle var; yeni bir ülke eklenince haber vereceğim.`:'Listene eklendi. Şu an hiçbir ülkede abonelikle yok; aboneliğe girince haber vereceğim.')+(S.push==='on'?'':' Bildirimleri "Listem" sayfasından açabilirsin.'));
+    }
+  }catch(e){toast(listErrMsg(e))}
+  renderListBtn();
+}
+
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const pushOK=()=>('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window)&&window.isSecureContext;
+const swReady=('serviceWorker' in navigator)&&window.isSecureContext&&location.protocol!=='file:'
+  ?navigator.serviceWorker.register('/sw.js').catch(()=>null):Promise.resolve(null);
+const b64u=s=>{const b=atob((s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function curSub(){const reg=await swReady;return reg?reg.pushManager.getSubscription().catch(()=>null):null}
+async function updatePush(){
+  let s;
+  if(!pushOK())s=isIOS&&!standalone()?'ios':'unsupported';
+  else if(Notification.permission==='denied')s='denied';
+  else if(!(await swReady))s='unsupported';
+  else s=(await curSub())?'on':'off';
+  S.push=s;const pp=$('#pp');if(pp)pp.innerHTML=pushPanel();
+}
+function setPm(m){S.pm=m;const e=$('#pm');if(e)e.textContent=m}
+function pushPanel(){
+  const s=S.push;let msg,btns='';
+  if(s==='ios')msg='iPhone ve iPad’de bildirim almak için siteyi önce ana ekrana eklemelisin: Safari’de Paylaş düğmesine dokun, “Ana Ekrana Ekle”yi seç. Sonra siteyi ana ekrandaki simgeden açıp bu sayfaya dön.';
+  else if(s==='unsupported')msg='Bu tarayıcı bildirimleri desteklemiyor. Telefonda Chrome ya da Safari, bilgisayarda Chrome, Edge veya Firefox kullan.';
+  else if(s==='denied')msg='Bildirim izni kapalı. Tarayıcı ya da telefon ayarlarından bu site için bildirimlere izin ver, sonra sayfayı yenile.';
+  else if(s==='on'){msg='Bu cihaz bildirim alıyor. Listendeki bir başlık yeni bir ülkede aboneliğe girince haber vereceğim.';btns='<button class="btn" type="button" data-pa="test">Test bildirimi gönder</button><button class="btn" type="button" data-pa="off">Bu cihazda kapat</button>'}
+  else{msg='Listendeki bir başlık yeni bir ülkede aboneliğe girdiğinde bu cihaza bildirim gelsin.';btns='<button class="btn pri" type="button" data-pa="on">Bildirimleri aç</button>'}
+  const def=`Liste her sabah 09:00 civarında (Türkiye saati) kontrol edilir.${S.list.lastRun?' Son kontrol: '+fmtDT(S.list.lastRun)+'.':''}${S.list.devices?' Bildirim alan cihaz sayısı: '+S.list.devices+'.':''}`;
+  return `<h3>Bildirimler</h3><p>${msg}</p><div class="pb">${btns}<button class="btn" type="button" data-pa="check">Şimdi kontrol et</button></div><p class="mut" id="pm">${esc(S.pm||def)}</p>`;
+}
+function itemRow(x){
+  const p=img(x.poster,'w185'),k=x.known&&typeof x.known==='object'?x.known:null,cs=k?Object.keys(k):[];
+  const tr=k&&k.TR?Object.values(k.TR).join(', '):'';
+  const sum=!k?'Henüz kontrol edilmedi.':cs.length?`${cs.length} ülkede abonelikle${tr?' · Türkiye: '+tr:' · Türkiye’de yok'}`:'Henüz hiçbir ülkede abonelikle yok.';
+  const ev=(Array.isArray(x.events)&&x.events[0])||null,ea=ev&&Array.isArray(ev.a)?ev.a:[];
+  const evs=ea.length?`${fmtD(ev.t)}: ${ea.slice(0,3).map(([c,n])=>cname(String(c))+' – '+n).join(', ')}${ea.length>3?' +'+(ea.length-3)+' ülke':''}`:'';
+  return `<article class="lr">${p?`<img src="${p}" alt="" loading="lazy">`:`<span class="np">${esc(x.title)}</span>`}
+    <div><a href="#${x.type}-${+x.id}"><b>${esc(x.title)}</b></a><small>${x.year?esc(x.year)+' · ':''}${x.type==='tv'?'Dizi':'Film'}</small>
+    <p>${esc(sum)}</p>${evs?`<p class="ev">Son yenilik · ${esc(evs)}</p>`:''}${x.err?`<p class="mut">Son kontrol yapılamadı (${esc(x.err)}).</p>`:''}</div>
+    <button class="btn" type="button" data-rm="${x.type}-${+x.id}" aria-label="${esc(x.title)} listeden çıkar">Çıkar</button></article>`;
+}
+function renderList(){
+  const its=S.list.items;
+  $('#list').innerHTML=`<h2 class="sh disp" style="margin-top:4px">İzleme listem <span>${its.length} başlık</span></h2>
+  ${S.listErr?`<p class="err">${esc(listErrMsg({message:S.listErr}))}</p>`:''}
+  <div class="pp" id="pp">${pushPanel()}</div>
+  ${its.length?`<div class="li">${its.map(itemRow).join('')}</div>`:'<p class="status">Listen boş. Bir film ya da dizi açıp “Listeme ekle” düğmesine bas.</p>'}
+  <details class="nd" id="sync"${S.syncOpen?' open':''}><summary>Başka bir cihazda kullan</summary>
+    <p class="mut">Aynı listeyi telefonda ve bilgisayarda kullanmak için bu kodu diğer cihazda gir. Kodu bilen listeni görebilir, kimseyle paylaşma.</p>
+    <div class="kf"><input id="lcode" readonly value="${esc(S.lid)}" aria-label="Liste kodun"><button class="btn" type="button" data-pa="copy">Kopyala</button></div>
+    <div class="kf" style="margin-top:8px"><input id="lnew" placeholder="Diğer cihazdaki liste kodu" autocomplete="off" spellcheck="false" aria-label="Diğer cihazın liste kodu"><button class="btn" type="button" data-pa="switch">Bu listeye geç</button></div>
+  </details>`;
+}
+async function showList(){
+  S.tok++;show('list');S.pm='';renderList();updatePush();
+  await loadList();if(location.hash==='#liste'){renderList();updatePush()}
+}
+async function pushAction(a,btn){
+  try{
+    if(a==='on'){
+      setPm('İzin isteniyor…');
+      const perm=await Notification.requestPermission();
+      if(perm!=='granted'){setPm('İzin verilmedi.');return updatePush()}
+      btn.disabled=true;
+      const reg=await swReady;if(!reg)throw new Error('nosw');
+      const {publicKey}=await api('vapid'),key=b64u(publicKey);
+      let sub;
+      try{sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})}
+      catch(e){const old=await reg.pushManager.getSubscription();if(!old)throw e;await old.unsubscribe();sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})}
+      setList(await api('subscribe',{id:S.lid,tmdbKey:S.key,subscription:sub.toJSON()}));
+      S.pm='Bildirimler açıldı. İstersen bir test bildirimi gönder.';await updatePush();
+    }else if(a==='off'){
+      btn.disabled=true;const sub=await curSub();
+      if(sub){await api('unsubscribe',{id:S.lid,endpoint:sub.endpoint}).then(setList).catch(()=>{});await sub.unsubscribe()}
+      S.pm='Bu cihazda bildirimler kapatıldı.';await updatePush();
+    }else if(a==='test'){
+      btn.disabled=true;setPm('Gönderiliyor…');
+      const r=await api('test',{id:S.lid});
+      setPm(r.sent?`${r.sent} cihaza test bildirimi gönderildi. Birkaç saniye içinde gelmesi gerekir.`:'Bildirim gönderilemedi. Bildirimleri kapatıp yeniden açmayı dene.');btn.disabled=false;
+    }else if(a==='check'){
+      btn.disabled=true;setPm('Listendeki başlıklar kontrol ediliyor…');busy(true);
+      const r=await api('check',{id:S.lid,tmdbKey:S.key});setList(r);
+      S.pm=r.found?`${r.found} yeni abonelik bulundu${r.notified?', bildirim gönderildi':''}.`:'Kontrol tamam, yeni abonelik yok.';
+      renderList();updatePush();
+    }else if(a==='copy'){
+      try{await navigator.clipboard.writeText(S.lid);toast('Liste kodu kopyalandı.')}catch(e){const i=$('#lcode');i.focus();i.select();toast('Kodu seçtim, kopyalayabilirsin.')}
+    }else if(a==='switch'){
+      const v=$('#lnew').value.trim().toLowerCase();
+      if(!okLid(v)){toast('Bu kod geçerli görünmüyor.');return}
+      if(v===S.lid){toast('Zaten bu listedesin.');return}
+      const old=S.lid,sub=await curSub();
+      S.lid=v;store.set('nz_list',v);
+      if(sub){await api('subscribe',{id:v,tmdbKey:S.key,subscription:sub.toJSON()}).catch(()=>{});await api('unsubscribe',{id:old,endpoint:sub.endpoint}).catch(()=>{})}
+      toast('Listeye geçildi.');S.syncOpen=false;showList();
+    }
+  }catch(e){
+    setPm(e.message==='nosw'?'Bildirim servisi başlatılamadı, sayfayı yenileyip tekrar dene.':['noapi','net'].includes(e.message)?listErrMsg(e):'İşlem tamamlanamadı ('+(e.message||e)+').');
+    if(btn)btn.disabled=false;busy(false);
+  }finally{if(a==='check')busy(false)}
+}
+$('#list').addEventListener('click',async e=>{
+  const pa=e.target.closest('[data-pa]');if(pa){pushAction(pa.dataset.pa,pa);return}
+  const rm=e.target.closest('[data-rm]');if(!rm)return;
+  const [type,tid]=rm.dataset.rm.split('-');rm.disabled=true;
+  try{setList(await api('remove',{id:S.lid,type,tid:+tid}));renderList();updatePush()}catch(err){toast(listErrMsg(err));rm.disabled=false}
+});
+$('#list').addEventListener('toggle',e=>{if(e.target.id==='sync')S.syncOpen=e.target.open},true);
+
+/* ---------- routing ---------- */
+function route(){
+  if(!S.key){showSetup();return}
+  if(location.hash==='#liste'){showList();return}
+  const m=location.hash.match(/^#(movie|tv)-(\d+)$/);
+  if(m){openTitle(m[1],m[2]);return}
+  S.tok++;show('results');renderResults();
+}
+window.addEventListener('hashchange',route);
+S.key=store.get('nz_key')||'';
+S.lid=store.get('nz_list');if(!okLid(S.lid)){S.lid=newId();store.set('nz_list',S.lid)}
+route();
+loadList().then(()=>{renderListBtn();updatePush()});
+}
+</script>
+</body>
+</html>
