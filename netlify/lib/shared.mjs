@@ -12,8 +12,36 @@ let dn = null;
 try { dn = new Intl.DisplayNames(["tr"], { type: "region" }); } catch { dn = null; }
 export const cname = (c) => { try { return (dn && dn.of(c)) || c; } catch { return c; } };
 
-// TMDB'den bir başlığın ülke bazında ABONELİK (flatrate) sağlayıcılarını getirir.
-// Dönen biçim: { TR: { "8": "Netflix" }, US: { "1899": "Max" }, ... }
+// Abonelik sayılan platformlar. TMDB'deki ad varyantları (reklamlı paketler vb.) tek bir platformda toplanır;
+// kiralama mağazaları ("Apple TV Store", "Amazon Video") ve "... Amazon Channel" gibi kanal eklentileri sayılmaz.
+export const PLATFORMS = [
+  ["netflix", "Netflix", /^netflix( (basic|standard) with ads| kids)?$/i],
+  ["hbomax", "HBO Max", /^(hbo max|max)$/i],
+  ["prime", "Amazon Prime Video", /^amazon prime video( with ads)?$/i],
+  ["disney", "Disney+", /^disney ?(\+|plus)$/i],
+  ["appletv", "Apple TV", /^apple tv ?(\+|plus)?$/i],
+  ["mubi", "MUBI", /^mubi$/i],
+];
+export const platformOf = (name) => {
+  const n = String(name || "").trim();
+  const p = PLATFORMS.find(([, , re]) => re.test(n));
+  return p ? [p[0], p[1]] : null;
+};
+// Eski biçimde saklanmış bir abonelik haritasını da ({ TR: { "8": "Netflix" } }) yeni biçime çevirir.
+export function canonKnown(known) {
+  if (!known) return known;
+  const out = {};
+  for (const [c, ps] of Object.entries(known)) {
+    for (const name of Object.values(ps || {})) {
+      const p = platformOf(name);
+      if (p) (out[c] ||= {})[p[0]] = p[1];
+    }
+  }
+  return out;
+}
+
+// TMDB'den bir başlığın ülke bazında ABONELİK (flatrate) platformlarını getirir; yalnızca PLATFORMS sayılır.
+// Dönen biçim: { TR: { netflix: "Netflix" }, US: { hbomax: "HBO Max" }, ... }
 export async function subscriptionMap(key, type, id) {
   if (!key) throw new Error("tmdb_key_missing");
   const u = new URL(`https://api.themoviedb.org/3/${type}/${id}/watch/providers`);
@@ -26,9 +54,10 @@ export async function subscriptionMap(key, type, id) {
   const out = {};
   for (const [c, v] of Object.entries(j.results || {})) {
     if (!/^[A-Z]{2}$/.test(c)) continue;
-    const flat = (v && v.flatrate) || [];
-    if (!flat.length) continue;
-    out[c] = Object.fromEntries(flat.map((p) => [String(p.provider_id), String(p.provider_name)]));
+    for (const p of (v && v.flatrate) || []) {
+      const k = platformOf(p.provider_name);
+      if (k) (out[c] ||= {})[k[0]] = k[1];
+    }
   }
   return out;
 }
@@ -142,8 +171,9 @@ export async function checkList(st, list, { budgetMs = 8000, conc = 10, since = 
       try {
         const cur = await subscriptionMap(list.tmdbKey, it.type, it.id);
         const first = it.known == null;
-        const added = first ? [] : diff(it.known, cur);
-        const gOld = groupOf(it.known), gNew = groupOf(cur);
+        const old = canonKnown(it.known);
+        const added = first ? [] : diff(old, cur);
+        const gOld = groupOf(old), gNew = groupOf(cur);
         it.known = cur; it.checked = now(); delete it.err; delete it.tried;
         if (added.length) {
           found += added.length;
@@ -196,7 +226,7 @@ export function publicList(l) {
     lastRun: l.lastRun || null,
     notify: l.notify === "all" ? "all" : "group",
     items: (l.items || []).map(({ type, id, title, poster, year, added, checked, known, events, err }) =>
-      ({ type, id, title, poster, year, added, checked, err, g: groupOf(known), sum: summary(known), events: (events || []).slice(0, 2) })),
+      { const k = canonKnown(known); return { type, id, title, poster, year, added, checked, err, g: groupOf(k), sum: summary(k), events: (events || []).slice(0, 2) }; }),
   };
 }
 
